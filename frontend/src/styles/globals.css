@@ -1,0 +1,41 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 210 40% 98%;
+    --foreground: 222 47% 11%;
+  }
+
+  html,
+  body {
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
+  body {
+    @apply bg-surface-subtle text-surface-dark font-sans antialiased;
+    color: #1e293b;
+    background-color: #f8fafc;
+  }
+
+  /* Prevent flex/grid children and tables from forcing page-level horizontal scroll */
+  main {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  table {
+    max-width: 100%;
+  }
+}
+
+/* Subtle micro-interaction rules from design-taste-frontend */
+.hover-lift {
+  transition: transform 0.15s ease-out, box-shadow 0.15s ease-out;
+}
+.hover-lift:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.08), 0 2px 4px -1px rgba(0, 0, 0, 0.04);
+}

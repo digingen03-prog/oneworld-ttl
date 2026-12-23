@@ -1,0 +1,130 @@
+version: '3.8'
+
+services:
+  # ==========================================
+  # 1. PostgreSQL 16 Database
+  # ==========================================
+  postgres:
+    image: postgres:16-alpine
+    container_name: oneworld_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgrespassword
+      POSTGRES_DB: oneworld_travel
+    ports:
+      - '5432:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d oneworld_travel']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - oneworld_net
+
+  # ==========================================
+  # 2. Redis 7 (Cache & BullMQ)
+  # ==========================================
+  redis:
+    image: redis:7-alpine
+    container_name: oneworld_redis
+    restart: unless-stopped
+    ports:
+      - '6379:6379'
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - oneworld_net
+
+  # ==========================================
+  # 3. NestJS Fastify API Service
+  # ==========================================
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: oneworld_api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      API_PORT: 4000
+      DATABASE_URL: ${DATABASE_URL:-postgresql://postgres:postgrespassword@postgres:5432/oneworld_travel?schema=public}
+      DB_SECRET_ID: ${DB_SECRET_ID:-}
+      DB_HOST: ${DB_HOST:-}
+      DB_PORT: ${DB_PORT:-5432}
+      DB_NAME: ${DB_NAME:-oneworld_prod}
+      DB_SSL_MODE: ${DB_SSL_MODE:-require}
+      DB_CONNECTION_LIMIT: ${DB_CONNECTION_LIMIT:-20}
+      API_RUNTIME_SECRET_ID: ${API_RUNTIME_SECRET_ID:-}
+      REDIS_HOST: ${REDIS_HOST:-redis}
+      REDIS_PORT: ${REDIS_PORT:-6379}
+      REDIS_USERNAME: ${REDIS_USERNAME:-}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      REDIS_SECRET_ID: ${REDIS_SECRET_ID:-}
+      AWS_REGION: ${AWS_REGION:-ap-southeast-2}
+      REDIS_TLS: ${REDIS_TLS:-false}
+      REDIS_CLUSTER_MODE: ${REDIS_CLUSTER_MODE:-false}
+      BULLMQ_ENABLED: ${BULLMQ_ENABLED:-true}
+      BULLMQ_KEY_PREFIX: ${BULLMQ_KEY_PREFIX:-bull}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-jwt_access_secret_development_only_change_in_prod}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-jwt_refresh_secret_development_only_change_in_prod}
+      DOCUMENT_ENCRYPTION_KEY: ${DOCUMENT_ENCRYPTION_KEY:-document_encryption_key_development_only_change_in_prod}
+      TBO_ENVIRONMENT: ${TBO_ENVIRONMENT:-STAGING}
+      TBO_LIVE_TICKETING_ENABLED: ${TBO_LIVE_TICKETING_ENABLED:-false}
+      TBO_AUTH_URL: ${TBO_AUTH_URL:-}
+      TBO_AIR_URL: ${TBO_AIR_URL:-}
+      TBO_CLIENT_ID: ${TBO_CLIENT_ID:-}
+      TBO_USER_NAME: ${TBO_USER_NAME:-}
+      TBO_PASSWORD: ${TBO_PASSWORD:-}
+      TBO_END_USER_IP: ${TBO_END_USER_IP:-127.0.0.1}
+      WEB_URL: ${WEB_URL:-http://localhost:3000}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://localhost:4000/api/v1/health/live || exit 1']
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    ports:
+      - '4000:4000'
+    networks:
+      - oneworld_net
+
+  # ==========================================
+  # 4. Next.js 15 Web Service
+  # ==========================================
+  web:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: oneworld_web
+    restart: unless-stopped
+    depends_on:
+      - api
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      NEXT_PUBLIC_API_URL: http://localhost:4000/api/v1
+    ports:
+      - '3000:3000'
+    networks:
+      - oneworld_net
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  oneworld_net:
+    driver: bridge

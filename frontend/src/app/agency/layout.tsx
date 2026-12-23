@@ -1,0 +1,12 @@
+'use client';
+
+import React from 'react';
+import { AgencySidebarShell } from '@/components/navigation/agency-sidebar-shell';
+
+export default function AgencyLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  return <AgencySidebarShell>{children}</AgencySidebarShell>;
+}

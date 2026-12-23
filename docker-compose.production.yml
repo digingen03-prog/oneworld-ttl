@@ -1,0 +1,32 @@
+services:
+  api:
+    image: ${IMAGE_URI:?IMAGE_URI must be set (ECR image tag)}
+    container_name: oneworld_api
+    restart: unless-stopped
+    stop_grace_period: 30s
+    env_file:
+      - /opt/oneworld/.env.production
+    environment:
+      NODE_ENV: production
+      API_PORT: 4000
+    ports:
+      - '4000:4000'
+    volumes:
+      - /opt/oneworld/storage:/app/storage
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:4000/api/v1/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      start_period: 25s
+      retries: 5
+    logging:
+      driver: json-file
+      options:
+        max-size: '25m'
+        max-file: '5'
